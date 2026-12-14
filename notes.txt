@@ -1,0 +1,92 @@
+Output is different each run:
+
+=== Daily submission report ===
+Submitted to payer : 3377
+Held for review    : 623
+Rejected           : 0
+Failed to send     : 0
+Total billed       : $2,694,225.66
+Patient share      : $538,844.99
+Submitted per day  : {2027-12-28=767, 2027-12-29=898, 2027-12-30=879, 2027-12-31=833}
+Reconciliation     : OK
+
+=== Daily submission report ===
+Submitted to payer : 3371
+Held for review    : 629
+Rejected           : 0
+Failed to send     : 0
+Total billed       : $2,706,169.29
+Patient share      : $541,233.71
+Submitted per day  : {2027-12-28=776, 2027-12-29=885, 2027-12-30=875, 2027-12-31=835}
+Reconciliation     : OK
+
+concurrency issue.
+There are 16 threads running using executor service in main().
+for debugging i ran with 1 thread and the output was consistent.
+
+This class overrides equals so should also override hashcode.
+This could make duplicate detection unreliable.
+Added hashcode override.
+
+request contains:
+requestKey
+patientId
+patientName
+memberId
+serviceType
+serviceDate
+receivedDate
+diagnosisCode
+billedAmount
+
+sendToPayer is setting a new key for each attempt in the try block. This will allow duplicate attempts.
+try {
+      payer.send(claimNumber, request, UUID.randomUUID().toString());
+      return;
+            }
+
+changed to 
+try {
+      payer.send(claimNumber, request, request.requestKey());
+      return;
+            }
+
+
+replaced 
+//private int sequence = 0;
+with
+private final AtomicInteger sequence = new AtomicInteger(0);
+
+
+replaced
+//String claimNumber = "CLM-" + (++sequence);
+with 
+String claimNumber = "CLM-" + sequence.incrementAndGet();
+
+
+Changed submit method type to synchronized. now the output is consistent.
+
+
+=== Daily submission report ===
+Submitted to payer : 3306
+Held for review    : 598
+Rejected           : 96
+Failed to send     : 0
+Total billed       : $2,655,759.27
+Patient share      : $531,151.69
+Submitted per day  : {2027-12-28=786, 2027-12-29=843, 2027-12-30=838, 2027-12-31=839}
+Reconciliation     : OK
+
+
+=== Daily submission report ===
+Submitted to payer : 3306
+Held for review    : 598
+Rejected           : 96
+Failed to send     : 0
+Total billed       : $2,659,230.87
+Patient share      : $531,846.01
+Submitted per day  : {2027-12-28=786, 2027-12-29=843, 2027-12-30=838, 2027-12-31=839}
+Reconciliation     : OK
+
+
+For multiple instances to run consistently we need to use a database as a single source of truth. Use unique constraints on request key, patient Id.
